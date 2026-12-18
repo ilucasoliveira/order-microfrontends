@@ -1,46 +1,46 @@
-# Mesa de Casa · pedidos com micro front-ends
+# Mesa de Casa · ordering with micro front-ends
 
-Sistema de pedidos de restaurante dividido em **três aplicações Next.js independentes**, unidas no navegador com **Module Federation**. O cliente vê o cardápio, adiciona porções e acompanha a quantidade e o total do pedido em reais.
+A restaurant ordering system split into **three independent Next.js apps**, joined in the browser with **Module Federation**. The customer browses the menu, adds dishes and follows the quantity and order total in Brazilian reais.
 
-Exercício do curso da EBAC sobre arquitetura de micro front-ends.
+Built as an exercise for the EBAC course module on micro front-end architecture. The app's interface is in Portuguese.
 
-## Funcionalidades
+## Features
 
-- Cardápio com pratos, descrição e preço.
-- Pedido que agrupa porções repetidas e calcula o total.
-- Cada parte roda sozinha ou integrada na mesma tela.
-- Layout responsivo: em telas estreitas, o pedido desce para baixo do cardápio.
+- Menu with dishes, descriptions and prices.
+- Order that groups repeated dishes and computes the total.
+- Each part runs on its own or integrated on the same screen.
+- Responsive layout: on narrow screens, the order moves below the menu.
 
-## Arquitetura
+## Architecture
 
-| Aplicação | Porta | O que faz |
+| App | Port | What it does |
 |---|---:|---|
-| `container` | 3000 | Monta a tela e carrega os dois remotos com `React.lazy` e `Suspense` |
-| `cardapio` | 3001 | Expõe o componente `Cardapio` e emite o prato escolhido |
-| `pedido` | 3002 | Expõe o componente `Pedido`, agrupa porções e soma o total |
+| `container` | 3000 | Builds the page and loads both remotes with `React.lazy` and `Suspense` |
+| `cardapio` (menu) | 3001 | Exposes the `Cardapio` component and emits the chosen dish |
+| `pedido` (order) | 3002 | Exposes the `Pedido` component, groups dishes and sums the total |
 
-As aplicações não compartilham estado. O Cardápio dispara um `CustomEvent` chamado `mesa:adicionar-prato` em `window`, com `id`, `name`, `description` e `cents` (preço em centavos, inteiro, para evitar erro de arredondamento). O Pedido escuta esse evento, valida os campos e atualiza o próprio estado. O contrato do evento e a formatação de moeda ficam em `shared/contract.js`, usado pelos dois lados.
+The apps share no state. The menu dispatches a `CustomEvent` named `mesa:adicionar-prato` on `window`, carrying `id`, `name`, `description` and `cents` (the price in integer cents, to avoid rounding errors). The order listens for that event, validates the fields and updates its own state. The event contract and the currency formatting live in `shared/contract.js`, used by both sides.
 
-O container busca o `remoteEntry.js` de cada remoto. As variáveis `CARDAPIO_URL` e `PEDIDO_URL` permitem apontar para outros endereços.
+The container fetches each remote's `remoteEntry.js`. The `CARDAPIO_URL` and `PEDIDO_URL` variables let you point to other addresses.
 
-## Tecnologias
+## Tech stack
 
-- Next.js 14 (Pages Router) e React 18
-- Module Federation com `@module-federation/nextjs-mf` e Webpack 5
-- npm workspaces, `concurrently` e `cross-env`
+- Next.js 14 (Pages Router) and React 18
+- Module Federation with `@module-federation/nextjs-mf` and Webpack 5
+- npm workspaces, `concurrently` and `cross-env`
 
-## Como rodar
+## Getting started
 
-Requisitos: Node.js 22 ou 24 e npm.
+Requirements: Node.js 22 or 24 and npm.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Abra http://localhost:3000. A primeira abertura demora um pouco, porque os três projetos compilam juntos.
+Open http://localhost:3000. The first load takes a moment, because the three projects compile together.
 
-Para rodar uma aplicação sozinha:
+To run a single app:
 
 ```bash
 npm run dev -w cardapio
@@ -48,11 +48,11 @@ npm run dev -w pedido
 npm run dev -w container
 ```
 
-Para gerar a versão de produção, use `npm run build -w <app>` e depois `npm run start -w <app>` em cada uma.
+For a production build, run `npm run build -w <app>` and then `npm run start -w <app>` for each one.
 
-### Testar o Pedido isolado
+### Testing the order app on its own
 
-Com o Pedido aberto em http://localhost:3002, rode no console do navegador:
+With the order app open at http://localhost:3002, run this in the browser console:
 
 ```js
 window.dispatchEvent(new CustomEvent('mesa:adicionar-prato', {
@@ -60,23 +60,23 @@ window.dispatchEvent(new CustomEvent('mesa:adicionar-prato', {
 }))
 ```
 
-O Pedido deve mostrar uma unidade e R$ 10,00.
+The order should show one item and R$ 10,00.
 
-## Estrutura
+## Project structure
 
 ```text
 apps/
-  container/   # aplicação que junta as partes
-  cardapio/    # remoto do cardápio
-  pedido/      # remoto do pedido
+  container/   # app that puts the parts together
+  cardapio/    # menu remote
+  pedido/      # order remote
 shared/
-  config.cjs   # configuração do Module Federation
-  contract.js  # nome do evento e formatação de moeda
-  base.css     # estilos comuns
+  config.cjs   # Module Federation configuration
+  contract.js  # event name and currency formatting
+  base.css     # shared styles
 ```
 
-## Autor
+## Author
 
-Feito por **Lucas de Oliveira**, desenvolvedor back-end Python.
+Built by **Lucas de Oliveira**, Python back-end developer.
 
-[ilucasoliveira.dev](https://ilucasoliveira.dev) · [LinkedIn](https://www.linkedin.com/in/ilucasoliveira/) · [GitHub](https://github.com/ilucasoliveira)
+[ilucasoliveira.dev](https://ilucasoliveira.dev/en/) · [LinkedIn](https://www.linkedin.com/in/ilucasoliveira/) · [GitHub](https://github.com/ilucasoliveira)
