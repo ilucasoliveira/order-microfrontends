@@ -1,56 +1,82 @@
-# Mesa de Casa
+# Mesa de Casa · pedidos com micro front-ends
 
-Sistema de pedidos em três aplicações React independentes. O cliente consulta os pratos, adiciona porções e acompanha quantidades e total em reais. A seleção dura enquanto a página estiver aberta.
+Sistema de pedidos de restaurante dividido em **três aplicações Next.js independentes**, unidas no navegador com **Module Federation**. O cliente vê o cardápio, adiciona porções e acompanha a quantidade e o total do pedido em reais.
 
-## Rodar no Windows, Linux ou macOS
+Exercício do curso da EBAC sobre arquitetura de micro front-ends.
 
-Com Node.js 22 ou 24 e npm, abra um terminal na pasta que contém este README e o package-lock.json. Execute:
+## Funcionalidades
 
-```sh
+- Cardápio com pratos, descrição e preço.
+- Pedido que agrupa porções repetidas e calcula o total.
+- Cada parte roda sozinha ou integrada na mesma tela.
+- Layout responsivo: em telas estreitas, o pedido desce para baixo do cardápio.
+
+## Arquitetura
+
+| Aplicação | Porta | O que faz |
+|---|---:|---|
+| `container` | 3000 | Monta a tela e carrega os dois remotos com `React.lazy` e `Suspense` |
+| `cardapio` | 3001 | Expõe o componente `Cardapio` e emite o prato escolhido |
+| `pedido` | 3002 | Expõe o componente `Pedido`, agrupa porções e soma o total |
+
+As aplicações não compartilham estado. O Cardápio dispara um `CustomEvent` chamado `mesa:adicionar-prato` em `window`, com `id`, `name`, `description` e `cents` (preço em centavos, inteiro, para evitar erro de arredondamento). O Pedido escuta esse evento, valida os campos e atualiza o próprio estado. O contrato do evento e a formatação de moeda ficam em `shared/contract.js`, usado pelos dois lados.
+
+O container busca o `remoteEntry.js` de cada remoto. As variáveis `CARDAPIO_URL` e `PEDIDO_URL` permitem apontar para outros endereços.
+
+## Tecnologias
+
+- Next.js 14 (Pages Router) e React 18
+- Module Federation com `@module-federation/nextjs-mf` e Webpack 5
+- npm workspaces, `concurrently` e `cross-env`
+
+## Como rodar
+
+Requisitos: Node.js 22 ou 24 e npm.
+
+```bash
 npm ci
 npm run dev
 ```
 
-Acesse **http://localhost:3000**. Na primeira abertura, aguarde a compilação dos três projetos. Para encerrar, pressione Ctrl+C.
+Abra http://localhost:3000. A primeira abertura demora um pouco, porque os três projetos compilam juntos.
 
-| Aplicação | Porta | Responsabilidade | Comando individual na raiz |
-|---|---:|---|---|
-| Container | 3000 | Compõe a tela usando React.lazy e Suspense | npm run dev -w container |
-| Cardápio | 3001 | Expõe Cardapio, lista pratos e emite a seleção | npm run dev -w cardapio |
-| Pedido | 3002 | Expõe Pedido, agrupa porções e calcula o total | npm run dev -w pedido |
+Para rodar uma aplicação sozinha:
 
-Para rodar individualmente, abra um terminal por comando. Para usar o container integrado, mantenha os dois micros ativos. Para compilar cada aplicação, use `npm run build -w cardapio`, `npm run build -w pedido` e `npm run build -w container`. Depois, em três terminais, troque `dev` por `start` nos comandos da tabela.
-
-## Arquitetura
-
-Cada diretório em `apps/` tem package.json, pages/ e next.config.js próprios. Os componentes expostos ficam em components/ nos remotos. A configuração em shared/config.cjs usa NextFederationPlugin com Webpack 5 local. Os scripts definem NEXT_PRIVATE_LOCAL_WEBPACK via cross-env para funcionar no PowerShell. O lockfile fixa a árvore instalada. O projeto usa Next 14 e Pages Router.
-
-No navegador, o container busca o remoteEntry.js de cada micro em /_next/static/chunks/. Importa cardapio/Cardapio e pedido/Pedido após a montagem. Uma fronteira Suspense cobre ambos, de modo que a seleção só aparece quando as duas partes estão carregadas. CARDAPIO_URL e PEDIDO_URL permitem configurar origens alternativas antes de compilar ou iniciar o desenvolvimento.
-
-## Comunicação e teste
-
-O clique no Cardápio dispara um CustomEvent chamado mesa:adicionar-prato em window. O campo detail contém id, name, description e cents (preço unitário inteiro em centavos). O Pedido assina esse evento, valida os campos utilizados e atualiza seu próprio estado. Ao desmontar, remove o listener. O container não calcula preços nem armazena o pedido. O nome do evento e a formatação monetária ficam em shared/contract.js.
-
-1. Em localhost:3001, adicione um prato e confira a confirmação abaixo da lista.
-2. Em localhost:3002, confira o estado vazio. Para simular o Cardápio isoladamente, execute no console do navegador:
-   ```js
-   window.dispatchEvent(new CustomEvent('mesa:adicionar-prato', {
-     detail: { id: 'teste', name: 'Prato de teste', cents: 1000 }
-   }))
-   ```
-   O Pedido deve mostrar uma unidade e R$ 10,00. Eventos de window ficam restritos à aba atual.
-3. Em localhost:3000, adicione dois risotos e uma moqueca. Confira duas linhas e total de R$ 122,00.
-4. Reduza a largura para 390 px. O pedido passa para baixo do cardápio e os botões continuam acessíveis.
-
-## Publicar o exercício no GitHub
-
-Extraia o pacote em uma pasta própria e abra o terminal nessa pasta. Se você usa GitHub CLI e já fez login com `gh auth login`, os comandos abaixo criam um repositório público novo com o projeto:
-
-```powershell
-git init -b main
-git add .
-git commit -m "Implementa sistema de pedidos com Module Federation"
-gh repo create pedidos-microfrontends --public --source=. --remote=origin --push
+```bash
+npm run dev -w cardapio
+npm run dev -w pedido
+npm run dev -w container
 ```
 
-Use a URL que o GitHub devolver para entregar a atividade. Se preferir GitHub Desktop, importe o diretório como repositório local e use **Publish repository**, desmarcando a opção de repositório privado.
+Para gerar a versão de produção, use `npm run build -w <app>` e depois `npm run start -w <app>` em cada uma.
+
+### Testar o Pedido isolado
+
+Com o Pedido aberto em http://localhost:3002, rode no console do navegador:
+
+```js
+window.dispatchEvent(new CustomEvent('mesa:adicionar-prato', {
+  detail: { id: 'teste', name: 'Prato de teste', cents: 1000 }
+}))
+```
+
+O Pedido deve mostrar uma unidade e R$ 10,00.
+
+## Estrutura
+
+```text
+apps/
+  container/   # aplicação que junta as partes
+  cardapio/    # remoto do cardápio
+  pedido/      # remoto do pedido
+shared/
+  config.cjs   # configuração do Module Federation
+  contract.js  # nome do evento e formatação de moeda
+  base.css     # estilos comuns
+```
+
+## Autor
+
+Feito por **Lucas de Oliveira**, desenvolvedor back-end Python.
+
+[ilucasoliveira.dev](https://ilucasoliveira.dev) · [LinkedIn](https://www.linkedin.com/in/ilucasoliveira/) · [GitHub](https://github.com/ilucasoliveira)
